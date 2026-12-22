@@ -52,7 +52,7 @@ dependencies {
 	compileOnly("io.papermc.paper:paper-api:26.2.build.117-stable")
 	testImplementation("io.papermc.paper:paper-api:26.2.build.117-stable")
 	compileOnly("me.clip:placeholderapi:2.11.6")
-	compileOnly("io.github.team-sneakymouse:sneakyutils:2026.11.10-7e1262ebd376")
+	compileOnly("io.github.team-sneakymouse:sneakyutils:2026.12.19-9da33d66d4f7")
 	compileOnly("io.github.team-sneakymouse:sneakyitems:$sneakyItemsVersion") { isTransitive = false }
 }
 
