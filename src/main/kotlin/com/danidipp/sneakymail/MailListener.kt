@@ -1,15 +1,21 @@
 package com.danidipp.sneakymail
 
+import com.sneakyutils.util.ToastUtil
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.minimessage.MiniMessage
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import org.bukkit.Bukkit
-import org.bukkit.entity.Player
+import org.bukkit.Material
+import org.bukkit.NamespacedKey
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.inventory.ItemStack
 import java.util.UUID
 
-/** Keeps the cache to the online players and casts MagicSpells' `purchase-newmail` for new mail. */
+/** Keeps the cache to the online players. */
 class MailListener(private val cache: MailCache) : Listener {
     @EventHandler
     fun onJoin(event: PlayerJoinEvent) {
@@ -20,24 +26,29 @@ class MailListener(private val cache: MailCache) : Listener {
     fun onQuit(event: PlayerQuitEvent) {
         cache.untrack(event.player.uniqueId)
     }
-
-    @EventHandler
-    fun onNewMail(event: NewMailEvent) {
-        Bukkit.getPlayer(event.record.recipientUuid)?.let(MailNotices::castNewMail)
-    }
 }
 
-/** What the cache reports, turned into Bukkit events and spell casts (server thread). */
+/** What the cache reports, turned into Bukkit events and notices to the player (server thread). */
 object MailNotices : MailCache.Events {
+    private val mini = MiniMessage.miniMessage()
+    private val ICON_MODEL = NamespacedKey("lom", "items/envelope")
+
     override fun newMail(record: MailRecord) {
         Bukkit.getPluginManager().callEvent(NewMailEvent(record))
     }
 
-    override fun unreadAtJoin(player: UUID, count: Int) {
-        Bukkit.getPlayer(player)?.let(::castNewMail)
+    /** A clickable chat line with the unread count, and a toast. */
+    override fun unread(player: UUID, count: Int) {
+        val player = Bukkit.getPlayer(player) ?: return
+        player.sendMessage(unreadLine(count))
+        val icon = ItemStack(Material.PAPER).apply { editMeta { it.itemModel = ICON_MODEL } }
+        // The spaces push "/mail to access it!" onto the toast's second line.
+        ToastUtil.show(player, icon, mini.deserialize("<gray>You got <gold>Mail!</gold>             /mail to access it!"))
     }
 
-    fun castNewMail(player: Player) {
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "ms cast as ${player.name} purchase-newmail")
-    }
+    internal fun unreadLine(count: Int): Component = mini.deserialize(
+        "<hover:show_text:'<gold><<Click to open your mail!>>'><click:run_command:/mail>" +
+            "<gold>You have <aqua><count></aqua> unread mail!",
+        Placeholder.unparsed("count", count.toString())
+    )
 }

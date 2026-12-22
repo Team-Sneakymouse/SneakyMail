@@ -27,8 +27,11 @@ class MailCache(
         /** A mail sent while its recipient is online has arrived. */
         fun newMail(record: MailRecord)
 
-        /** The first load after [player] joined found [count] unclaimed mails (only when it announced no new mail). */
-        fun unreadAtJoin(player: UUID, count: Int)
+        /**
+         * Tell [player] about their [count] unclaimed mails: once per load that brought new mail, however many, and
+         * once when the first load after they joined found any.
+         */
+        fun unread(player: UUID, count: Int)
     }
 
     private class Player(val announceAtJoin: Boolean) {
@@ -44,7 +47,7 @@ class MailCache(
 
     private val players = ConcurrentHashMap<UUID, Player>()
 
-    /** Starts caching [player]'s mail. [announceUnread]: tell [Events.unreadAtJoin] after the first load. */
+    /** Starts caching [player]'s mail. [announceUnread]: tell [Events.unread] after the first load. */
     fun track(player: UUID, announceUnread: Boolean) {
         if (players.containsKey(player)) return
         val state = Player(announceUnread)
@@ -118,17 +121,18 @@ class MailCache(
         } else {
             // A mail gone during this load is followed by another load (gone() asked for it), which decides for good.
             state.mail = rows.filter { it.id !in state.goneDuringLoad }.associateBy { it.id }
-            var announced = 0
+            var announce = false
             for (id in state.announce.toList()) {
                 val record = state.mail[id] ?: continue
                 state.announce -= id
-                announced++
+                announce = true
                 events.newMail(record)
             }
             if (!state.loaded) {
                 state.loaded = true
-                if (state.announceAtJoin && announced == 0 && state.mail.isNotEmpty()) events.unreadAtJoin(player, state.mail.size)
+                if (state.announceAtJoin && state.mail.isNotEmpty()) announce = true
             }
+            if (announce) events.unread(player, state.mail.size)
             // A "new" notification arrives after its insert committed and asks for a load, so the last load in a row
             // has seen every announced mail: whatever it didn't find was claimed or deleted already.
             if (!state.reloadAfter) state.announce.clear()

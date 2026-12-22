@@ -13,13 +13,13 @@ class MailCacheTest {
     private val alice = UUID.fromString("11111111-1111-4111-8111-111111111111")
     private val loads = mutableListOf<Pair<UUID, CompletableFuture<List<MailRecord>>>>()
     private val newMail = mutableListOf<Long>()
-    private val unreadAtJoin = mutableListOf<Pair<UUID, Int>>()
+    private val unread = mutableListOf<Pair<UUID, Int>>()
     private val cache = MailCache(
         load = { player -> CompletableFuture<List<MailRecord>>().also { loads += player to it } },
         main = Executor { it.run() },
         events = object : MailCache.Events {
             override fun newMail(record: MailRecord) { newMail += record.id }
-            override fun unreadAtJoin(player: UUID, count: Int) { unreadAtJoin += player to count }
+            override fun unread(player: UUID, count: Int) { unread += player to count }
         },
         logger = Logger.getAnonymousLogger(),
     )
@@ -36,12 +36,12 @@ class MailCacheTest {
         loads.single().second.complete(listOf(mail(2), mail(1)))
         assertEquals(listOf(1L, 2L), ids())
         assertEquals(2, cache.unreadCount(alice))
-        assertEquals(listOf(alice to 2), unreadAtJoin)
+        assertEquals(listOf(alice to 2), unread)
 
         cache.reloadAll()
         loads.last().second.complete(listOf(mail(1)))
         assertEquals(listOf(1L), ids())
-        assertEquals(1, unreadAtJoin.size, "only the first load after a join announces")
+        assertEquals(1, unread.size, "only the first load after a join announces")
     }
 
     @Test
@@ -49,7 +49,7 @@ class MailCacheTest {
         cache.track(alice, announceUnread = false)
         loads.single().second.complete(listOf(mail(1)))
         assertEquals(listOf(1L), ids())
-        assertTrue(unreadAtJoin.isEmpty())
+        assertTrue(unread.isEmpty())
     }
 
     @Test
@@ -60,7 +60,7 @@ class MailCacheTest {
     }
 
     @Test
-    fun `a new mail is loaded and announced as new mail, not as unread at join`() {
+    fun `a new mail is loaded and announced`() {
         cache.track(alice, announceUnread = true)
         loads[0].second.complete(emptyList())
         cache.created(5, alice)
@@ -68,7 +68,7 @@ class MailCacheTest {
         loads[1].second.complete(listOf(mail(5)))
         assertEquals(listOf(5L), newMail)
         assertEquals(listOf(5L), ids())
-        assertTrue(unreadAtJoin.isEmpty())
+        assertEquals(listOf(alice to 1), unread)
     }
 
     @Test
@@ -78,7 +78,20 @@ class MailCacheTest {
         loads[0].second.complete(listOf(mail(5)))
         loads[1].second.complete(listOf(mail(5)))
         assertEquals(listOf(5L), newMail)
-        assertTrue(unreadAtJoin.isEmpty())
+        assertEquals(listOf(alice to 1), unread)
+    }
+
+    @Test
+    fun `several mails arriving together give the player one notice`() {
+        cache.track(alice, announceUnread = false)
+        loads[0].second.complete(emptyList())
+        cache.created(5, alice)
+        cache.created(6, alice)
+        cache.created(7, alice)
+        loads[1].second.complete(listOf(mail(5), mail(6), mail(7)))
+        loads[2].second.complete(listOf(mail(5), mail(6), mail(7)))
+        assertEquals(listOf(5L, 6L, 7L), newMail)
+        assertEquals(listOf(alice to 3), unread)
     }
 
     @Test
@@ -152,7 +165,7 @@ class MailCacheTest {
         cache.untrack(alice)
         loads[0].second.complete(listOf(mail(1)))
         assertEquals(0, cache.unreadCount(alice))
-        assertTrue(unreadAtJoin.isEmpty())
+        assertTrue(unread.isEmpty())
         assertTrue(cache.tracked().isEmpty())
 
         cache.track(alice, announceUnread = true)
@@ -168,14 +181,14 @@ class MailCacheTest {
         cache.reloadAll()
         loads[1].second.complete(listOf(mail(1)))
         assertEquals(listOf(1L), ids())
-        assertEquals(listOf(alice to 1), unreadAtJoin, "the first successful load after the join announces")
+        assertEquals(listOf(alice to 1), unread, "the first successful load after the join announces")
     }
 
     @Test
     fun `a loader that throws counts as a failed load`() {
         val throwing = MailCache({ throw IllegalStateException("no") }, Executor { it.run() }, object : MailCache.Events {
             override fun newMail(record: MailRecord) = Unit
-            override fun unreadAtJoin(player: UUID, count: Int) = Unit
+            override fun unread(player: UUID, count: Int) = Unit
         }, Logger.getAnonymousLogger())
         throwing.track(alice, announceUnread = true)
         assertEquals(0, throwing.unreadCount(alice))
