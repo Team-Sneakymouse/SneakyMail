@@ -1,9 +1,9 @@
 package com.danidipp.sneakymail
 
 import com.sneakyutils.util.DisplayOnlyInventoryHolder
+import com.sneakyutils.util.PlaceholderUtil
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -40,11 +40,7 @@ class MailGUI(player: Player, mail: List<MailRecord>) : DisplayOnlyInventoryHold
 
             meta.itemName(Component.text("Mail from ").append(MiniMessage.miniMessage().deserialize(sender))
                 .colorIfAbsent(NamedTextColor.YELLOW))
-            meta.lore(record.note.replace("\r\n", "\n").split('\n').map { line ->
-                MiniMessage.miniMessage().deserialize(line)
-                    .colorIfAbsent(NamedTextColor.GRAY)
-                    .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE)
-            })
+            meta.lore(MailNote.lore(record.note) { PlaceholderUtil.setPlaceholders(player, it) ?: it })
             meta.itemModel = ENVELOPE_MODEL
             meta.persistentDataContainer.set(SneakyMail.getInstance().mailKey, PersistentDataType.STRING, record.id.toString())
 
