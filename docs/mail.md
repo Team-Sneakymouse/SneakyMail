@@ -22,6 +22,8 @@ Rewards:
 
 - `command` runs as the console with `{player}` replaced by the recipient's name. Only trusted senders write commands;
   the note is display text (MiniMessage) and never becomes command input.
+- In the note, `<papi:server_online>` shows the PlaceholderAPI placeholder `%server_online%` for the recipient, read when
+  `/mail` opens. Any installed placeholder works. Raw `%...%` stays as written. Escape player-written text in a note.
 - `item` gives `amount` copies of a SneakyItems magic item by internal name. MagicSpells registers its magic items in
   SneakyItems under their `magic-items:` keys, so `ms magicitem item-EXP {player}` and
   `{"type":"item","item":"item-EXP","amount":1}` give the same item.
